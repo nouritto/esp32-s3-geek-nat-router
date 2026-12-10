@@ -1,0 +1,36 @@
+name: Build ESP32-S3 Firmware
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:release-v5.5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Configure and build for ESP32-S3
+        run: |
+          . /opt/esp/idf/export.sh
+          idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.esp32s3" set-target esp32s3
+          idf.py build
+
+      - name: Collect firmware binaries
+        run: |
+          mkdir -p firmware_out
+          cp build/bootloader/bootloader.bin firmware_out/
+          cp build/partition_table/partition-table.bin firmware_out/
+          cp build/esp32_nat_router.bin firmware_out/
+          cp build/flash_args firmware_out/
+          [ -f build/ota_data_initial.bin ] && cp build/ota_data_initial.bin firmware_out/ || true
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v5
+        with:
+          name: esp32s3-nat-router-firmware
+          path: firmware_out/
